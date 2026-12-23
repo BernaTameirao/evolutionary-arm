@@ -15,9 +15,11 @@ public class Gridi : MonoBehaviour
     public float nodeDiameter;
     public int gridSizeX, gridSizeY, gridSizeZ;
 
-    Node[,,] grid;
+    public Node[,,] grid;
     private Material gridMaterial;
     private bool enabled = true;
+
+    public List<Node> highlightedNodes = new List<Node>();
 
     private void Awake()    //takes the values ​​set in unity and passes the values ​​to private variables
 
@@ -40,7 +42,9 @@ public class Gridi : MonoBehaviour
     /// Creates the main grid that will record the position of obstacles.
     public void createGrid()   
     {   
-        grid = new Node[gridSizeX, gridSizeY, gridSizeZ];
+        if (grid == null){
+            grid = new Node[gridSizeX, gridSizeY, gridSizeZ];
+        }
         
         // worldBottomLeft is in one of the corners of the grid
         // and will be the reference to get the position of objects within the grid
@@ -58,12 +62,17 @@ public class Gridi : MonoBehaviour
                     
                     // Checks if the world position has any obstacle.
                     bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-
-                    grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                    if(grid[x, y, z] == null){
+                        // List<Node> neighbours = GetNeighbours(grid[x, y, z], true);
+                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                    } else {
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
+                        grid[x, y, z].visible_layer = 0;
+                    }
                 }
             }
         }
-
         // with the grid created, the layers will be added
         for(int i = layers; i > 0; i--) {
             for (int x = 0; x < gridSizeX; x++)
@@ -71,10 +80,14 @@ public class Gridi : MonoBehaviour
                 for (int y = 0; y < gridSizeY; y++)
                 {
                     for (int z = 0; z < gridSizeZ; z++) 
-                    {
+                    {   
+                        if(grid[x, y, z].neighbours == null){
+                            grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true, false);
+                        }
+
                         if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                            List <Node> nrs = GetNeighbours(grid[x, y, z], true);
-                            foreach(Node element in nrs) {
+
+                            foreach(Node element in grid[x, y, z].neighbours) {
                                 if(element.layer == 0) {
                                     element.layer = i;
                                 }
@@ -112,7 +125,7 @@ public class Gridi : MonoBehaviour
     /// Remakes the influence area of an object in the grid. It prevents the software from slowing down, trying to remake the whole grid.
     /// <parameters>
     /// obj (GameObject): The object that will have its area remade.
-    public void RecreateGrid(GameObject obj) {
+    public void RecreateGrid(GameObject obj, bool visibleToo) {
 
         Vector3 influenceArea = GetInfluenceArea(obj, layers);
 
@@ -150,8 +163,9 @@ public class Gridi : MonoBehaviour
                         
                         // Checks if the world position has any obstacle.
                         bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-
-                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
+                        if(visibleToo) grid[x, y, z].visible_layer = walkable ? 0 : layers+1;
                     }
                 }
             }
@@ -167,10 +181,11 @@ public class Gridi : MonoBehaviour
                     {
                         if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                             if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                                grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
                                 foreach(Node element in grid[x, y, z].neighbours) {
                                     if(element.layer == 0) {
                                         element.layer = i;
+                                        if(visibleToo) element.visible_layer = i;
                                     }
                                 }
                             }
@@ -211,8 +226,9 @@ public class Gridi : MonoBehaviour
                         
                         // Checks if the world position has any obstacle.
                         bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-                        
-                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
+                        if(visibleToo) grid[x, y, z].visible_layer = walkable ? 0 : layers+1;
                     }
                 }
             }
@@ -228,10 +244,76 @@ public class Gridi : MonoBehaviour
                     {
                         if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                             if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                                grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
                                 foreach(Node element in grid[x, y, z].neighbours) {
                                     if(element.layer == 0) {
                                         element.layer = i;
+                                        if(visibleToo) element.visible_layer = i;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    public void AddObstacleToVisibleGrid(GameObject obj){
+
+        Vector3 influenceArea = GetInfluenceArea(obj, layers);
+        Vector3 objectSize = obj.GetComponent<Renderer>().bounds.size;
+
+        Vector3 currentPosition = obj.transform.position;
+        Node currentPositionNode = NodeFromWorldPoint(currentPosition);
+
+        int[] auxX = new int[2]{
+            Mathf.RoundToInt(currentPositionNode.gridX - influenceArea.x/2),
+            Mathf.RoundToInt(currentPositionNode.gridX + influenceArea.x/2)
+        };
+
+        int[] auxY = new int[2]{
+            Mathf.RoundToInt(currentPositionNode.gridY - influenceArea.y/2),
+            Mathf.RoundToInt(currentPositionNode.gridY + influenceArea.y/2)
+        };
+
+        int[] auxZ = new int[2]{
+            Mathf.RoundToInt(currentPositionNode.gridZ - influenceArea.z/2),
+            Mathf.RoundToInt(currentPositionNode.gridZ + influenceArea.z/2)
+        };
+
+        Vector3 worldBottomLeft = transform.position - Vector3.right * gridWorldSize.x / 2 - Vector3.forward * gridWorldSize.z / 2 - Vector3.up * gridWorldSize.y / 2;
+
+        for (int x = auxX[0]; x < auxX[1]; x++)
+        {
+            for (int y = auxY[0]; y < auxY[1]; y++)
+            {
+                for (int z = auxZ[0]; z < auxZ[1]; z++) 
+                {   
+                    if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
+                        Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (z * nodeDiameter + nodeRadius) + Vector3.up * (y * nodeDiameter + nodeRadius);
+                        bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
+                        grid[x, y, z].visible_layer = walkable ? 0 : layers+1;
+
+                        //Debug.DrawRay(worldPoint, Vector3.up * 0.1f, Color.red, 100f);
+                    }
+                }
+            }
+        }
+
+        for(int i = layers; i > 0; i--) {
+            for (int x = auxX[0]; x < auxX[1]; x++)
+            {
+                for (int y = auxY[0]; y < auxY[1]; y++)
+                {
+                    for (int z = auxZ[0]; z < auxZ[1]; z++) 
+                    {
+                        if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
+                            if((grid[x, y, z]).visible_layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                                foreach(Node element in grid[x, y, z].neighbours) {
+                                    if(element.visible_layer == 0) {
+                                        element.visible_layer = i;
                                     }
                                 }
                             }
@@ -249,7 +331,7 @@ public class Gridi : MonoBehaviour
     /// getObstacles (bool): Bool that defines if the obstacles (unwalkable nodes) will be considered neighbours or not.
     /// <returns>
     /// neighbours (List<Node>): The list of neighbours from that node.
-    public List<Node> GetNeighbours(Node node, bool getObstacles)
+    public List<Node> GetNeighbours(Node node, bool getObstacles, bool visibleGrid)
     {
         List<Node> neighbours = new List<Node>();
 
@@ -260,7 +342,7 @@ public class Gridi : MonoBehaviour
             {
                 for (int z = -1; z <= 1; z++)
                 {
-                    // If it is the main node (not a neighbout), ignore.
+                    // If it is the main node (not a neighbour), ignore.
                     if (x == 0 && y == 0 && z == 0) continue;
 
                     int checkX = node.gridX + x;
@@ -268,9 +350,19 @@ public class Gridi : MonoBehaviour
                     int checkZ = node.gridZ + z;
 
                     // If the node is within the grid and pass the condition of getObstacles, it is added to the list.
-                    if((checkX >= 0 && checkX < gridSizeX && checkY>=0 && checkY< gridSizeY && checkZ >= 0 && checkZ < gridSizeZ) && (grid[checkX, checkY, checkZ].layer < 20 || getObstacles))
+                    // if((checkX >= 0 && checkX < gridSizeX && checkY>=0 && checkY< gridSizeY && checkZ >= 0 && checkZ < gridSizeZ) && (grid[checkX, checkY, checkZ].layer < 20 || getObstacles))
+                    if (
+                        checkX >= 0 && checkX < gridSizeX &&
+                        checkY >= 0 && checkY < gridSizeY &&
+                        checkZ >= 0 && checkZ < gridSizeZ
+                    )
                     {
-                        neighbours.Add(grid[checkX, checkY, checkZ]);
+                        Node neighbour = grid[checkX, checkY, checkZ];
+
+                        if ((visibleGrid ? neighbour.visible_layer : neighbour.layer) < 20 || getObstacles)
+                        {
+                            neighbours.Add(neighbour);
+                        }
                     }
                 }
             }
@@ -307,6 +399,11 @@ public class Gridi : MonoBehaviour
         if (path == null || !enabled)
             return;
 
+        Camera currentCamera = Camera.current;
+
+        if (currentCamera == null || currentCamera != Camera.main)
+            return;
+
         // Activate the material
         gridMaterial.SetPass(0);
 
@@ -314,8 +411,10 @@ public class Gridi : MonoBehaviour
         foreach (Node node in path)
         {
 
+            Color color = highlightedNodes.Contains(node) ? Color.red : Color.blue;
+
             // Set color based on the node state
-            Color color = Color.blue;
+            // Color color = Color.blue;
             GL.Color(color);
 
             // Draw the quad for the node
@@ -336,5 +435,13 @@ public class Gridi : MonoBehaviour
     public void setEnabled(bool newState){
 
         enabled = newState;
+    }
+
+    private void OnDestroy(){
+
+        if (gridMaterial != null)
+        {
+            Destroy(gridMaterial);
+        }
     }
 }

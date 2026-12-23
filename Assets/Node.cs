@@ -7,10 +7,10 @@ using UnityEngine;
 public class Node
 {
     public bool walkable;
-    public Vector3 worldPosition;
-    public int gridX;
-    public int gridY;
-    public int gridZ;
+    public readonly Vector3 worldPosition;
+    public readonly int gridX;
+    public readonly int gridY;
+    public readonly int gridZ;
 
     public float gCost;   //In A*, gCost is the distance between the starting point and the node
     public float hCost;   //In A*, hCost is the distance between the arrival point and the node
@@ -19,18 +19,21 @@ public class Node
     public Node parent;
     public List<Node> neighbours;
 
-    public int layer; //later added for the 3d arm project, usedd to indicate if it is part of a layer 
+    public int layer; //later added for the 3d arm project, usedd to indicate if it is part of a layer
+    public int visible_layer;
 
-    public Node(bool _walkable, Vector3 _worldPos, int _gridX, int _gridY, int _gridZ, int layers)
+    public Node(bool _walkable, Vector3 _worldPos, int _gridX, int _gridY, int _gridZ, int _layer)
     {
         this.walkable = _walkable;
         this.worldPosition = _worldPos;
         this.gridX = _gridX;
         this.gridY = _gridY;
         this.gridZ = _gridZ;
-        this.layer = 0; //0 means a blank node, with no layer. not to be confuded with the unity layer, this is a node not a gameobject!
-        if (_walkable == false)
-            this.layer = layers + 1;//layers + 1 will represent an obstacle
+        //0 means a blank node, with no layer. not to be confuded with the unity layer, this is a node not a gameobject!
+        //layers + 1 will represent an obstacle
+        this.layer = _walkable ?  0 : _layer +1;
+
+        this.visible_layer = 0;
     }
 
     public float fCost

@@ -4,6 +4,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Linq;
 
 public class PathFinding : MonoBehaviour
 {
@@ -12,8 +13,8 @@ public class PathFinding : MonoBehaviour
     //the evolution script
     private Evolution EvScript;
     private bool pathFound = false;
-    private Gridi usedGrid2;
-    private RobotGrid usedGrid1;
+    private Gridi usedGrid1;
+    // private RobotGrid usedGrid2;
     private Vector3 startPosition;
     private Vector3 endPosition;
 
@@ -23,11 +24,11 @@ public class PathFinding : MonoBehaviour
     public void Awake()
     {
         EvScript = GetComponent<Evolution>();
+        usedGrid1 = GetComponent<Gridi>();
 
-        usedGrid1 = GetComponent<RobotGrid>();
-        usedGrid2 = GetComponent<Gridi>();
         //if not already, makes the seeker position go to the origin
-        startPosition = new Vector3(0, 0.1f, 0);
+        // startPosition = new Vector3(0, 0.1f, 0);
+        startPosition = EvScript.robot.transform.GetChild(0).position + new Vector3(0, 0.1f, 0.3f);
 
         pathFound = false;
         this.enabled = false;
@@ -48,13 +49,16 @@ public class PathFinding : MonoBehaviour
     } 
 
     public List<Node> answerPath() {
-        return EvScript.isShowingFog ? usedGrid1.path : usedGrid2.path;
+        // return EvScript.isShowingFog ? usedGrid1.path : usedGrid2.path;
+        return usedGrid1.path;
     }
 
     void FindPath(Vector3 startPos, Vector3 targetPos)
     {
-        Node startNode = EvScript.isShowingFog ? usedGrid1.NodeFromWorldPoint(startPos) : usedGrid2.NodeFromWorldPoint(startPos);
-        Node targetNode = EvScript.isShowingFog ? usedGrid1.NodeFromWorldPoint(targetPos) : usedGrid2.NodeFromWorldPoint(targetPos);
+        // Node startNode = EvScript.isShowingFog ? usedGrid1.NodeFromWorldPoint(startPos) : usedGrid2.NodeFromWorldPoint(startPos);
+        // Node targetNode = EvScript.isShowingFog ? usedGrid1.NodeFromWorldPoint(targetPos) : usedGrid2.NodeFromWorldPoint(targetPos);
+        Node startNode = usedGrid1.NodeFromWorldPoint(startPos);
+        Node targetNode = usedGrid1.NodeFromWorldPoint(targetPos);
         
         // we use the openSet list to search for nodes that are yet to be explored
         List<Node> openSet = new List<Node>();
@@ -88,16 +92,18 @@ public class PathFinding : MonoBehaviour
                 return;
             }
 
-            List<Node> neighbours = EvScript.isShowingFog ? usedGrid1.GetNeighbours(currentNode, false) : usedGrid2.GetNeighbours(currentNode, false);
+            // List<Node> neighbours = EvScript.isShowingFog ? usedGrid1.GetNeighbours(currentNode, false) : usedGrid2.GetNeighbours(currentNode, false);
+            List<Node> neighbours = usedGrid1.GetNeighbours(currentNode, false, EvScript.isShowingFog);
             foreach (Node neighbour in neighbours)
             {
                 if(closedSet.Contains(neighbour))
                 {
                     continue;
                 }
-                // Esse trecho calcula a rota do A*, e utiliza somentes os nós com layer especificado. 20 - LimiteAproxima e´ o mais perto que a rota do A* passa dos obstaculos
+                // Esse trecho calcula a rota do A*, e utiliza somentes os nós com layer especificado. 20 - LimiteAproxima é o mais perto que a rota do A* passa dos obstaculos
                 float newMovementCostToNeighbour = currentNode.gCost + GetDistance(currentNode, neighbour);
-                if ((newMovementCostToNeighbour < neighbour.gCost || !openSet.Contains(neighbour)) && neighbour.layer < LimiteAproxima)
+                // if ((newMovementCostToNeighbour < neighbour.gCost || !openSet.Contains(neighbour)) && neighbour.layer < LimiteAproxima)
+                if ((newMovementCostToNeighbour < neighbour.gCost || !openSet.Contains(neighbour)))
                 {
                     neighbour.gCost = newMovementCostToNeighbour;
                     neighbour.hCost = GetDistance(neighbour, targetNode);
@@ -112,8 +118,19 @@ public class PathFinding : MonoBehaviour
     }
 
     void RetracePath(Node startNode, Node endNode)
-    {
-        List<Node> path = new List<Node>();
+    {   
+        List<Node> path;
+
+        if(EvScript.brokenPath){
+            Node auxNode = usedGrid1.NodeFromWorldPoint(startPosition);
+            int index = usedGrid1.path.IndexOf(auxNode);
+
+            path = usedGrid1.path.Take(index).ToList();
+
+        } else {
+            path = new List<Node>();
+        }
+
         Node currentNode = endNode;
 
         while (currentNode != startNode)
@@ -121,17 +138,9 @@ public class PathFinding : MonoBehaviour
             path.Add(currentNode);
             currentNode = currentNode.parent;
         }
+        path.Add(startNode);
 
-        // The path is traced from end to beginning, so the array is reversed
-        //path.Reverse();
-        if(EvScript.isShowingFog){
-
-            usedGrid1.path = path;
-        } else {
-
-            usedGrid2.path = path;
-        }
-
+        usedGrid1.path = path;
     }
 
     // In A* 2d the distance formula is based on the module of the vectors (0, 10) and (10, 0) which have module 10. 
@@ -152,7 +161,7 @@ public class PathFinding : MonoBehaviour
     public void ChangePath(Vector3 newStartPosition){
 
         startPosition = newStartPosition;
+        EvScript.brokenPath = true;
         pathFound = false;
-
     }
 }

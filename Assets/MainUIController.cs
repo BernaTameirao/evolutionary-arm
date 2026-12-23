@@ -15,7 +15,7 @@ public class MainUIController : MonoBehaviour
     private CreateScene SceneScript;
     private PathFinding PathFind;
     private Gridi GridScript;
-    private RobotGrid RobotGridScript;
+    // private RobotGrid RobotGridScript;
     private FpsCounter FpsScript;
     private ObjectSelector SelectorScript;
     private MoveObject cameraScript;
@@ -37,7 +37,7 @@ public class MainUIController : MonoBehaviour
         SceneScript = GetComponent<CreateScene>();
         PathFind = GetComponent<PathFinding>();
         GridScript = GetComponent<Gridi>();
-        RobotGridScript = GetComponent<RobotGrid>();
+        // RobotGridScript = GetComponent<RobotGrid>();
         FpsScript = GetComponent<FpsCounter>();
         SelectorScript = GetComponent<ObjectSelector>();
         cameraScript = mainCamera.GetComponent<MoveObject>();
@@ -54,15 +54,21 @@ public class MainUIController : MonoBehaviour
         }
 
         /////////////////////////////////////////////////////////////////////////////////////
-        SliderInt volumeSlider = root.Q<SliderInt>("NumObstacles");
+        SliderInt obstaclesSlider = root.Q<SliderInt>("NumObstacles");
 
         // Get the initial value
-        sliderValue = volumeSlider.value;
+        sliderValue = obstaclesSlider.value;
 
         // Add a callback to handle value changes
-        volumeSlider.RegisterValueChangedCallback(evt =>
+        obstaclesSlider.RegisterValueChangedCallback(evt =>
         {
-            sliderValue = volumeSlider.value;
+            sliderValue = obstaclesSlider.value;
+        });
+
+        Slider pathToleranceSlider = root.Q<Slider>("PathTolerance");
+        pathToleranceSlider.RegisterValueChangedCallback(evt =>
+        {
+            EvScript.pathTolerance = pathToleranceSlider.value;
         });
 
         //////////////////////////////////////////////////////////////////////////////////////
@@ -226,13 +232,7 @@ public class MainUIController : MonoBehaviour
             case "ShowPath":
                 isShowingPath = !isShowingPath;
             
-                if(isShowingFog){
-
-                    RobotGridScript.setEnabled(isShowingPath);
-                } else {
-
-                    GridScript.setEnabled(isShowingPath);
-                }
+                GridScript.setEnabled(isShowingPath);
                 break;
 
             // Used to change the number of segments on the robotic arm
@@ -260,16 +260,6 @@ public class MainUIController : MonoBehaviour
             // Used to activate/deactivate the fog of war
             case "FogOfWar":
                 isShowingFog = !isShowingFog;
-
-                if(isShowingFog){
-                    
-                    RobotGridScript.setEnabled(isShowingPath);
-                    GridScript.setEnabled(false);
-                } else {
-
-                    GridScript.setEnabled(isShowingPath);
-                    RobotGridScript.setEnabled(false);
-                }
 
                 EvScript.setFogOfWar(isShowingFog);
                 resetSimulation();

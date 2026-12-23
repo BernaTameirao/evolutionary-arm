@@ -8,6 +8,13 @@ public class ObjectSelector : MonoBehaviour
     private Color originalColor;
     private GameObject previousObject;
 
+    private MaterialPropertyBlock propBlock;
+    private static readonly int ColorPropID = Shader.PropertyToID("_Color");
+
+    void Awake(){
+        propBlock = new MaterialPropertyBlock();
+    }
+
     void Update()
     {
         
@@ -42,10 +49,10 @@ public class ObjectSelector : MonoBehaviour
         } else if(clickedObject != null){
             
             Renderer renderer = clickedObject.GetComponent<Renderer>();
-            if(renderer.material.color*2 != originalColor){
+            if(GetObjectColor(renderer)*2 != originalColor){
 
-                originalColor = renderer.material.color;
-                renderer.material.color *= 0.5f;
+                originalColor = GetObjectColor(renderer);
+                SetObjectColor(renderer, originalColor * 0.5f);
             }
         }
     }
@@ -59,9 +66,8 @@ public class ObjectSelector : MonoBehaviour
         Renderer renderer = obj.GetComponent<Renderer>();
         if (renderer != null)
         {
-            // Change color to highlight
-            originalColor = renderer.material.color;
-            renderer.material.color *= 0.5f;
+            originalColor = GetObjectColor(renderer);
+            SetObjectColor(renderer, originalColor * 0.5f);
         }
     }
 
@@ -72,8 +78,7 @@ public class ObjectSelector : MonoBehaviour
         Renderer renderer = previousObject.GetComponent<Renderer>();
         if (renderer != null)
         {
-    
-            renderer.material.color = originalColor;
+            SetObjectColor(renderer, originalColor);
         }
     }
 
@@ -82,6 +87,22 @@ public class ObjectSelector : MonoBehaviour
     public GameObject getClickedObject(){
 
         return clickedObject;
+    }
+
+    private Color GetObjectColor(Renderer renderer)
+    {
+        renderer.GetPropertyBlock(propBlock);
+        if (propBlock.HasColor(ColorPropID))
+            return propBlock.GetColor(ColorPropID);
+
+        return renderer.sharedMaterial.color;
+    }
+
+    public void SetObjectColor(Renderer renderer, Color color)
+    {
+        renderer.GetPropertyBlock(propBlock);
+        propBlock.SetColor(ColorPropID, color);
+        renderer.SetPropertyBlock(propBlock);
     }
 }
 

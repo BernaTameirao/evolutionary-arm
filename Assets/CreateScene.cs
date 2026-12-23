@@ -7,7 +7,7 @@ public class CreateScene : MonoBehaviour
     private Evolution EvScript; //so that it can call the evolution script after everyithing is set up
     private PathFinding PathFind; //so that it can call the pathfinding algorithm after everything is set up
     private Gridi Gridi;
-    private RobotGrid RobotGridScript;
+    // private RobotGrid RobotGridScript;
     
     public Vector3 worldSize;
     public int N;
@@ -39,9 +39,10 @@ public class CreateScene : MonoBehaviour
         EvScript = GetComponent<Evolution>();
         PathFind = GetComponent<PathFinding>();
         Gridi = GetComponent<Gridi>();
-        RobotGridScript = GetComponent<RobotGrid>();
+        // RobotGridScript = GetComponent<RobotGrid>();
 
         createRandomObstacles(numObstacles, !isCreatingTunnels);//creates random obstacles
+        GetComponent<DatasetGenerator>().GenerateDataset();
         PathFind.activate();//activates the pathfind that will eventually activate the evolution script
     }
 
@@ -61,6 +62,7 @@ public class CreateScene : MonoBehaviour
         }
 
         Destroy(spawnedObjects[2, 0]);
+        Destroy(spawnedObjects[2, 1]);
     }
 
     /// <summary>
@@ -98,28 +100,38 @@ public class CreateScene : MonoBehaviour
         float sizeX = worldSize.x / 2;
         float sizeY = worldSize.y / 2;
         float sizeZ = worldSize.z / 2;
+
+        Collider goalCollider = EvScript.goal.GetComponent<Collider>();
         
         // If mode is True, randomly placed cubes will be created.
         if(mode){
-            for (int i = 0; i < n; i++)
-            {
-                
-                // Gets a random position for the obstacle.
-                float randomX = Random.Range(-sizeX, sizeX);
-                float randomY = Random.Range(0f, sizeY);
-                float randomZ = Random.Range(-sizeZ, sizeZ);
+            for (int i = 0; i < n; i++){
 
-                // Constraint that prevents the obstacle from spawning inside the robotic arm position.
-                if(randomX > -0.3f && randomX < 0.3f){
-                    
-                    float aux = Random.value;
-                    randomZ = aux < 0.5f ? Random.Range(-sizeZ, -0.3f) : Random.Range(0.3f, sizeZ);
-                }
-
-                // Gets the obstacle from the obstacle pool list, and assigns the position to it.
                 GameObject obstacle = GetObstacleFromPool();
-                obstacle.transform.position = new Vector3(randomX, randomY, randomZ);
-                obstacle.transform.rotation = Quaternion.identity;
+                Collider obstacleCollider = obstacle.GetComponent<Collider>();
+
+                bool overlaps;
+
+                do
+                {
+                    float randomX = Random.Range(-sizeX, sizeX);
+                    float randomY = Random.Range(0f, sizeY);
+                    float randomZ = Random.Range(-1.2f, sizeZ);
+
+                    obstacle.transform.position = new Vector3(
+                        randomX, randomY, randomZ
+                    );
+
+                    obstacle.transform.rotation = Quaternion.identity;
+
+                    Physics.SyncTransforms();
+
+                    overlaps = goalCollider.bounds.Intersects(
+                        obstacleCollider.bounds
+                    );
+
+                } while (overlaps);
+
                 EvScript.addObstacle(obstacle);
             }
 
@@ -140,45 +152,71 @@ public class CreateScene : MonoBehaviour
 
         Physics.SyncTransforms();
 
-        // Creates both grids.
+        // Creates grid.
         Gridi.createGrid();
-        RobotGridScript.createGrid();
+        // RobotGridScript.createGrid();
     }
 
     /// <summary>
     /// Spawns the GameObjects that will compose the robotic arm.
     public void spawnObject()
     {
-        spawnedObjects = new GameObject[3, N];
+        spawnedObjects = new GameObject[3, Mathf.Max(N, 2)];
 
-        // Get the prefab of the objects
         GameObject newJoint = jointPrefab;
         GameObject newSegment = segmentPrefab;
-        
-        // Uses the base position as the first spawn position
-        Vector3 spawnPosition = robotBase.transform.GetChild(0).position; // Base of the robot
 
-        for(int counter=0; counter<N; counter++){
-            
-            // Get the position that the object should be
-            spawnPosition += Vector3.up * distJoints;
+        // Posição inicial na superfície da base do robô
+        Vector3 currentJointPos = robotBase.transform.GetChild(0).position;
 
-            // Instantiate the new objects
-            newJoint = Instantiate(jointPrefab, spawnPosition, Quaternion.identity);
-            newSegment  = Instantiate(segmentPrefab, newJoint.transform.position, Quaternion.identity);
+        for (int counter = 0; counter < N; counter++)
+        {
+            // [1] O centro do segmento fica a meio comprimento (distJoints * 0.5f) acima da junta inferior
+            Vector3 segmentCenter = currentJointPos + Vector3.up * (distJoints * 0.5f);
+
+            // [2] O topo do segmento (onde fica a esfera da próxima junta) fica a 1 comprimento inteiro
+            Vector3 nextJointPos = currentJointPos + Vector3.up * distJoints;
+
+            newSegment = Instantiate(segmentPrefab, segmentCenter, Quaternion.identity);
+            newJoint = Instantiate(jointPrefab, nextJointPos, Quaternion.identity);
+
+            // Mantém a esfera da junta no topo do segmento como filha dele
             newJoint.transform.position = GetEdgeCenter(newSegment, true);
             newJoint.transform.parent = newSegment.transform;
 
-            //Save the references of the objects spawned
             spawnedObjects[0, counter] = newSegment;
             spawnedObjects[1, counter] = newJoint;
+
+            currentJointPos = nextJointPos;
         }
 
-        //Get the vertices of the last segment and spawns the sphere in their position.
-        GameObject endSphere =  Instantiate(endPrefab, spawnPosition, Quaternion.identity);
+        // [3] Spawna a esfera final e a câmera exatamente no topo do último segmento
+        GameObject endSphere = Instantiate(endPrefab, currentJointPos, Quaternion.identity);
+
+        GameObject endpointCameraObject = new GameObject("Endpoint Camera");
+        Camera endpointCamera = endpointCameraObject.AddComponent<Camera>();
+
+        endpointCamera.transform.SetPositionAndRotation(
+            currentJointPos,
+            Quaternion.Euler(-90f, 0f, 0f)
+        );
+
+        endpointCamera.fieldOfView = 60f;
+        endpointCamera.nearClipPlane = 0.01f;
+        endpointCamera.farClipPlane = 5.5f;
+
+        SecondaryCameraDisplay cameraDisplay =
+            endpointCameraObject.AddComponent<SecondaryCameraDisplay>();
+
+        cameraDisplay.SetupCamera();
+
+        // // Separates the Game view into the 2 cameras
+        // Camera.main.rect = new Rect(0, 0, 1, 1);
+        // endpointCamera.rect = new Rect(0.7f, 0.2f, 0.3f, 0.3f);
 
         //Save the reference of the sphere.
         spawnedObjects[2, 0] = endSphere;
+        spawnedObjects[2, 1] = endpointCameraObject;
     }
 
     /// <summary>

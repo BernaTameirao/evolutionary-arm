@@ -4,7 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class RobotGrid : MonoBehaviour
+public class RobotGrid2 : MonoBehaviour
 {
     private LayerMask unwalkableMask;
     private float nodeRadius;
@@ -42,24 +42,17 @@ public class RobotGrid : MonoBehaviour
         gridMaterial = new Material(Shader.Find("Sprites/Default"));
     }
 
-    /*private bool getRobotLengthInNodes(Vector3 position){
-
-        float robotLength = segmentLength*numberSegments;
-
-
-        return null;
-    }*/
-
-
     public void createGrid()   //creation of the array that stores each cube of the collision
 
-    {
-        grid = new Node[gridSizeX, gridSizeY, gridSizeZ];
-        Vector3 basePosition = GetComponent<Evolution>().robot.transform.GetChild(0).position;
-        
+    {   
+        if(grid == null){
+            grid = new Node[gridSizeX, gridSizeY, gridSizeZ];
+        }
+
         // worldBottomLeft is in one of the corners of the grid
         // and will be the reference to get the position of objects within the grid
         Vector3 worldBottomLeft = transform.position - Vector3.right * gridWorldSize.x / 2 - Vector3.forward * gridWorldSize.z / 2 - Vector3.up * gridWorldSize.y / 2;
+        
         for (int x = 0; x < gridSizeX; x++)
         {
             for (int y = 0; y < gridSizeY; y++)
@@ -68,7 +61,26 @@ public class RobotGrid : MonoBehaviour
                 {
                     Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (z * nodeDiameter + nodeRadius) + Vector3.up * (y * nodeDiameter + nodeRadius);
                     bool walkable = true;
-                    grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, 0);
+                    if(grid[x, y, z] == null){
+                        // List<Node> neighbours = GetNeighbours(grid[x, y, z], true);
+                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                    } else {
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
+                    }
+                }
+            }
+        }
+
+        for (int x = 0; x < gridSizeX; x++)
+        {
+            for (int y = 0; y < gridSizeY; y++)
+            {
+                for (int z = 0; z < gridSizeZ; z++) 
+                {
+                    if(grid[x, y, z].neighbours == null){
+                        grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                    }
                 }
             }
         }
@@ -123,7 +135,9 @@ public class RobotGrid : MonoBehaviour
                     if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                         Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (z * nodeDiameter + nodeRadius) + Vector3.up * (y * nodeDiameter + nodeRadius);
                         bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
+
                         //Debug.DrawRay(worldPoint, Vector3.up * 0.1f, Color.red, 100f);
                     }
                 }
@@ -139,8 +153,7 @@ public class RobotGrid : MonoBehaviour
                     {
                         if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                             if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                                //List <Node> nrs = GetNeighbours(grid[x, y, z], true);
-                                grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
                                 foreach(Node element in grid[x, y, z].neighbours) {
                                     if(element.layer == 0) {
                                         element.layer = i;
@@ -190,7 +203,8 @@ public class RobotGrid : MonoBehaviour
                     if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                         Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (z * nodeDiameter + nodeRadius) + Vector3.up * (y * nodeDiameter + nodeRadius);
                         bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
                         //Debug.DrawRay(worldPoint, Vector3.up * 0.1f, Color.green, 100f);
                     }
                 }
@@ -206,8 +220,7 @@ public class RobotGrid : MonoBehaviour
                     {
                         if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                             if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                                //List <Node> nrs = GetNeighbours(grid[x, y, z], true);
-                                grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
                                 foreach(Node element in grid[x, y, z].neighbours) {
                                     if(element.layer == 0) {
                                         element.layer = i;
@@ -249,7 +262,8 @@ public class RobotGrid : MonoBehaviour
                     if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                         Vector3 worldPoint = worldBottomLeft + Vector3.right * (x * nodeDiameter + nodeRadius) + Vector3.forward * (z * nodeDiameter + nodeRadius) + Vector3.up * (y * nodeDiameter + nodeRadius);
                         bool walkable = !(Physics.CheckSphere(worldPoint, nodeRadius, unwalkableMask));
-                        grid[x, y, z] = new Node(walkable, worldPoint, x, y, z, layers);
+                        grid[x, y, z].walkable = walkable;
+                        grid[x, y, z].layer = walkable ? 0 : layers+1;
                         //Debug.DrawRay(worldPoint, Vector3.up * 0.1f, Color.red, 100f);
                     }
                 }
@@ -265,8 +279,8 @@ public class RobotGrid : MonoBehaviour
                     {
                         if(x >= 0 && x < gridSizeX && y >= 0 && y < gridSizeY && z >= 0 && z < gridSizeZ){
                             if((grid[x, y, z]).layer == i + 1) {//it means it is an obstacle or the previous layer and the neighbours need to be considered
-                                //List <Node> nrs = GetNeighbours(grid[x, y, z], true);
-                                grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
+
+                                // grid[x, y, z].neighbours = GetNeighbours(grid[x, y, z], true);
                                 foreach(Node element in grid[x, y, z].neighbours) {
                                     if(element.layer == 0) {
                                         element.layer = i;
@@ -328,6 +342,11 @@ public class RobotGrid : MonoBehaviour
     private void OnRenderObject()
     {
         if (path == null || !enabled)
+            return;
+
+        Camera currentCamera = Camera.current;
+
+        if (currentCamera == null || currentCamera != Camera.main)
             return;
 
         // Activate the material

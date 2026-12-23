@@ -4,7 +4,7 @@ public class HollowTube : MonoBehaviour
 {
     public GameObject cubePrefab;      // Prefab do cubo individual
     private Evolution EvScript;
-    private RobotGrid script;
+    // private RobotGrid script;
     private CreateScene SceneScript;
 
     void Awake(){
